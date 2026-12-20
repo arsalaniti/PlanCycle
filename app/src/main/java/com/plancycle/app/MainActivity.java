@@ -11,6 +11,8 @@ import android.webkit.WebResourceRequest;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private boolean firstLaunchPermissionChecked=false;
+    private static final String FIRST_PERMISSION="first_notification_permission_v41";
     private static final String PAGE = "file:///android_asset/index.html";
     private static final String PREF = "plancycle_native";
     private static final String DATA = "weeks_json";
@@ -24,7 +26,18 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void requestNotify(){runOnUiThread(()->{
             if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},93);
-            else openSystem(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+            else if(android.os.Build.VERSION.SDK_INT>=26)openSystem(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+            else openSystem(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));
+        });}
+        @JavascriptInterface public void testNotification(){runOnUiThread(()->{
+            if(!ReminderReceiver.allowed(MainActivity.this))return;
+            android.app.NotificationManager manager=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            String channel=ReminderReceiver.channel(MainActivity.this);
+            android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26?new android.app.Notification.Builder(MainActivity.this,channel):new android.app.Notification.Builder(MainActivity.this);
+            boolean en="en".equals(ReminderReceiver.data(MainActivity.this).optString("lang"));
+            builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("NityDo").setContentText(en?"Your task reminders are ready.":"یادآوری تسک‌ها آماده است.").setAutoCancel(true);
+            if(android.os.Build.VERSION.SDK_INT<26){String mode=ReminderReceiver.prefs(MainActivity.this).optString("sound","sound");if(mode.equals("sound"))builder.setDefaults(android.app.Notification.DEFAULT_SOUND|android.app.Notification.DEFAULT_VIBRATE);else if(mode.equals("vibrate"))builder.setDefaults(android.app.Notification.DEFAULT_VIBRATE);}
+            try{manager.notify(41701,builder.build());}catch(SecurityException ignored){}
         });}
         @JavascriptInterface public void requestExact(){runOnUiThread(()->{if(android.os.Build.VERSION.SDK_INT>=31&&!ReminderReceiver.exact(MainActivity.this))openSystem(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));});}
         @JavascriptInterface public void requestDnd(){runOnUiThread(()->openSystem(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));}
@@ -70,7 +83,7 @@ public class MainActivity extends Activity {
 
     private void openSystem(android.content.Intent i){try{startActivity(i);}catch(Exception e){android.widget.Toast.makeText(this,"Setting unavailable",0).show();}}
     @Override protected void onResume(){super.onResume();try{ReminderReceiver.reschedule(this);}catch(Exception ignored){}if(web!=null)web.evaluateJavascript("if(typeof refreshNotificationSettings==='function')refreshNotificationSettings()",null);}
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] grants){super.onRequestPermissionsResult(req,permissions,grants);if(req==93){try{ReminderReceiver.reschedule(this);}catch(Exception ignored){}if(web!=null)web.evaluateJavascript("if(typeof refreshNotificationSettings==='function')refreshNotificationSettings()",null);}}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] grants){super.onRequestPermissionsResult(req,permissions,grants);if(req==93||req==94){if(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED&&web!=null)web.evaluateJavascript("if(typeof notificationPermissionGranted==='function')notificationPermissionGranted()",null);try{ReminderReceiver.reschedule(this);}catch(Exception ignored){}if(web!=null)web.evaluateJavascript("if(typeof refreshNotificationSettings==='function')refreshNotificationSettings()",null);}}
     private String exportName="";
     private boolean exportBusy=false;
     private java.io.File exportCache(){return new java.io.File(getCacheDir(),"pending-report.txt");}
@@ -205,6 +218,20 @@ public class MainActivity extends Activity {
         web.getSettings().setBlockNetworkLoads(true);
         web.addJavascriptInterface(new PlanStore(), "PlanCycleStore");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v,String url){
+                super.onPageFinished(v,url);
+                if(!PAGE.equals(url)||firstLaunchPermissionChecked||isFinishing())return;
+                firstLaunchPermissionChecked=true;
+                SharedPreferences p=getSharedPreferences(PREF,MODE_PRIVATE);
+                if(p.getBoolean(FIRST_PERMISSION,false))return;
+                boolean fresh=p.getString(DATA,"").isEmpty();
+                p.edit().putBoolean(FIRST_PERMISSION,true).apply();
+                if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},94);
+                }else if(fresh&&ReminderReceiver.allowed(MainActivity.this)){
+                    v.evaluateJavascript("if(typeof notificationPermissionGranted==='function')notificationPermissionGranted()",null);
+                }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) { return true; }
         });
