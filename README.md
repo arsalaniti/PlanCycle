@@ -12,3 +12,6 @@ Stored locally in WebView localStorage. Clearing app data/uninstalling may remov
 
 ## Validation
 JavaScript syntax checked locally; Android SDK and Gradle unavailable in authoring environment, so APK compilation and device testing remain required.
+
+## Version 1.2
+Native SharedPreferences storage with migration from legacy WebView localStorage where accessible. Empty week creation, text import preview, manual task CRUD, ratings and reports. Run `node tests/plan.test.cjs app/src/main/assets/index.html` for functional state regression tests. Debug signing keys may vary between CI builds; install compatibility depends on signing certificate.
