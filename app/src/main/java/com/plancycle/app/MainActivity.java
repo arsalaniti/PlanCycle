@@ -17,6 +17,24 @@ public class MainActivity extends Activity {
 
     public final class PlanStore {
         private final SharedPreferences preferences = getSharedPreferences(PREF, MODE_PRIVATE);
+        @JavascriptInterface public void chrome(boolean light){
+            runOnUiThread(()->{
+                getWindow().setStatusBarColor(light?Color.WHITE:Color.BLACK);
+                getWindow().setNavigationBarColor(light?Color.WHITE:Color.BLACK);
+                int flags=light?android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR:0;
+                if(light&&android.os.Build.VERSION.SDK_INT>=26)flags|=android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                getWindow().getDecorView().setSystemUiVisibility(flags);
+                if(web!=null)web.setBackgroundColor(light?Color.WHITE:Color.BLACK);
+            });
+        }
+        @JavascriptInterface public void openSocial(int platform){
+            final String[] urls={"https://t.me/Arsalanity","https://www.instagram.com/Arsalanity/","https://www.youtube.com/@Arsalanity"};
+            if(platform<0||platform>=urls.length)return;
+            runOnUiThread(()->{
+                try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(urls[platform])));}
+                catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(MainActivity.this,"امکان باز کردن لینک وجود ندارد",0).show();}
+            });
+        }
         @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NityDo",text));android.widget.Toast.makeText(MainActivity.this,"کپی شد",0).show();});}
         @JavascriptInterface public void exportFile(String name,String text){
             runOnUiThread(()->beginExport(name,text));
@@ -34,6 +52,7 @@ public class MainActivity extends Activity {
     }
 
     private String exportName="";
+    private boolean exportBusy=false;
     private java.io.File exportCache(){return new java.io.File(getCacheDir(),"pending-report.txt");}
     private void resultMessage(boolean ok,String name){
         android.widget.Toast.makeText(this,ok?"ذخیره شد":"خطا در ذخیره فایل",0).show();
@@ -41,6 +60,8 @@ public class MainActivity extends Activity {
     }
     private void beginExport(String name,String text){
         if(name==null||text==null)return;
+        if(exportBusy){android.widget.Toast.makeText(this,"یک خروجی در حال ذخیره است",0).show();return;}
+        exportBusy=true;
         try{
             exportName=name;
             try(java.io.OutputStream out=new java.io.FileOutputStream(exportCache())){out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
@@ -49,9 +70,9 @@ public class MainActivity extends Activity {
             i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
             i.putExtra(android.content.Intent.EXTRA_TITLE,name);
             startActivityForResult(i,71);
-        }catch(Exception e){resultMessage(false,name);}
+        }catch(Exception e){exportBusy=false;resultMessage(false,name);}
     }
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("exportName",exportName);}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("exportName",exportName);out.putBoolean("exportBusy",exportBusy);}
     private static String readText(java.io.InputStream in,int max) throws Exception{
         try(java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;
@@ -61,7 +82,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data){
         super.onActivityResult(request,result,data);
-        if(result!=RESULT_OK||data==null||data.getData()==null){if(request==71)exportCache().delete();return;}
+        if(result!=RESULT_OK||data==null||data.getData()==null){if(request==71){exportBusy=false;exportCache().delete();}return;}
         final android.net.Uri uri=data.getData();
         if(request==71){
             final String name=exportName;
@@ -77,7 +98,7 @@ public class MainActivity extends Activity {
                 }catch(Exception e){android.util.Log.e("NityDo","Export failed",e);}
                 finally{exportCache().delete();}
                 final boolean success=ok;
-                runOnUiThread(()->resultMessage(success,name));
+                runOnUiThread(()->{exportBusy=false;resultMessage(success,name);});
             }).start();
         }else if(request==72){
             new Thread(()->{
@@ -150,7 +171,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        if(bundle!=null)exportName=bundle.getString("exportName","");
+        if(bundle!=null){exportName=bundle.getString("exportName","");exportBusy=bundle.getBoolean("exportBusy",false);}
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         web = new WebView(this);

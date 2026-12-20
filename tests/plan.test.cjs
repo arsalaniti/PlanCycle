@@ -42,3 +42,21 @@ assert.equal(run("minutes({time:'25:00–07:00'})"),0);
 run('actions.home();actions.askDeleteWeek(0);actions.confirmDeleteWeek()');assert.equal(run('db.weeks.length'),0);run('actions.analytics()');assert.ok(root.innerHTML.includes('هنوز هفته‌ای ثبت نشده است'));
 c=makeContext();assert.equal(run('db.weeks.length'),0);assert.equal(run('screen'),'home');
 console.log('PASS: archive home/back, cancel/delete/rollback, named TXT/PDF/XLSX/JSON exports, analytics, midnight overlaps and empty archive');
+
+// 3.0: groups, independent light/dark settings, 0.5 ratings, trash restoration, social links, backups.
+run('transaction(x=>{x.trash=[]})');
+run('actions.groups();actions.newGroup()');put('groupName','پروژه‌ها');run('actions.saveGroup()');assert.equal(run('db.groups.length'),1);let gid=run('db.groups[0].id');
+run('actions.newGroup()');put('groupName','پروژه‌ها');run('actions.saveGroup()');assert.equal(run('db.groups.length'),1);
+run('actions.home();actions.filterGroup(2);actions.new()');put('name','هفته گروهی');put('date','');put('weekGroup',gid);run('actions.empty()');assert.equal(run('w().groupId'),gid);
+run('day(0);actions.addTask()');put('taskTitle','مطالعه');put('startTime','08:00');put('endTime','09:00');run('actions.saveTask(-1);actions.rating()');assert.ok(root.innerHTML.includes('step="0.5"'));put('score','7.5');put('note','نیم امتیاز');run('actions.saveRating()');assert.equal(run('d().score'),7.5);
+run('actions.copyTask(0)');put('copyDay','1');run('actions.confirmCopyTask()');assert.equal(run('d().tasks[0].title'),'مطالعه');assert.equal(run('d().tasks[0].done'),false);
+run('actions.settings();actions.mode(0);actions.accent(10)');let dark=run('db.accents.dark');run('actions.mode(1);actions.accent(11)');let light=run('db.accents.light');assert.notEqual(dark,light);run('actions.mode(0)');assert.equal(run('db.theme'),dark);run('actions.mode(1)');assert.equal(run('db.theme'),light);
+run('actions.about()');assert.ok(root.innerHTML.includes('Telegram'));assert.ok(root.innerHTML.includes('Instagram'));assert.ok(root.innerHTML.includes('YouTube'));assert.equal(run('socials[0][1]'),'https://t.me/Arsalanity');
+run('actions.home();actions.askDeleteWeek(0);actions.confirmDeleteWeek()');assert.equal(run('db.weeks.length'),0);assert.equal(run('db.trash.length'),1);run('actions.trash();actions.restoreWeek(0)');assert.equal(run('db.weeks.length'),1);assert.equal(run('db.weeks[0].groupId'),gid);
+run('actions.backup()');let allBackup=exported.raw;assert.equal(JSON.parse(allBackup).groups[0].id,gid);assert.equal(JSON.parse(allBackup).mode,'light');assert.equal(JSON.parse(allBackup).weeks[0].days[0].score,7.5);
+run('actions.groups();actions.editGroup(0)');put('groupName','نام جدید');run('actions.saveGroup()');assert.equal(run('db.groups[0].name'),'نام جدید');run('actions.askDeleteGroup(0);actions.confirmDeleteGroup()');assert.equal(run('db.groups.length'),0);assert.equal(run('db.weeks[0].groupId'),'');
+c.receiveBackup(allBackup);run('actions.confirmRestore()');assert.equal(run('db.groups[0].name'),'پروژه‌ها');assert.equal(run('db.weeks[0].groupId'),gid);assert.equal(run('db.mode'),'light');
+c=makeContext();assert.equal(run('db.weeks[0].days[0].score'),7.5);assert.equal(run('db.accents.dark'),dark);assert.equal(run('db.accents.light'),light);
+assert.equal(run("cleanDb({weeks:[],theme:'#8b5cf6'}).accents.dark"),'#8b5cf6');
+run('actions.askDeleteWeek(0);actions.confirmDeleteWeek();actions.trash();actions.askPurge(0);actions.purgeWeek()');assert.equal(run('db.trash.length'),0);
+console.log('PASS: group CRUD and association, half-point rating, copy task, separate theme palettes, recycle bin, full backup migration, about links');
