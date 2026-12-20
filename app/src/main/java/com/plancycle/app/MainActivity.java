@@ -17,6 +17,23 @@ public class MainActivity extends Activity {
 
     public final class PlanStore {
         private final SharedPreferences preferences = getSharedPreferences(PREF, MODE_PRIVATE);
+        @JavascriptInterface public String reminderStatus(){
+            try{android.app.NotificationManager n=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            android.media.AudioManager a=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+            return new org.json.JSONObject().put("permission",ReminderReceiver.allowed(MainActivity.this)).put("exact",ReminderReceiver.exact(MainActivity.this)).put("dnd",n.isNotificationPolicyAccessGranted()).put("volume",a.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)).put("max",a.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION)).toString();}catch(Exception e){return "{}";}
+        }
+        @JavascriptInterface public void requestNotify(){runOnUiThread(()->{
+            if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},93);
+            else openSystem(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+        });}
+        @JavascriptInterface public void requestExact(){runOnUiThread(()->{if(android.os.Build.VERSION.SDK_INT>=31&&!ReminderReceiver.exact(MainActivity.this))openSystem(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+getPackageName())));});}
+        @JavascriptInterface public void requestDnd(){runOnUiThread(()->openSystem(new android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)));}
+        @JavascriptInterface public void channelSettings(){runOnUiThread(()->{
+            if(android.os.Build.VERSION.SDK_INT>=26)openSystem(new android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,ReminderReceiver.channel(MainActivity.this)));
+            else openSystem(new android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
+        });}
+        @JavascriptInterface public void setVolume(int value){runOnUiThread(()->{try{android.media.AudioManager a=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);a.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION,Math.max(0,Math.min(value,a.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION))),0);}catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Volume is managed by Android",0).show();}});}
+        @JavascriptInterface public void haptic(int level){if(level<=0)return;runOnUiThread(()->{try{android.os.Vibrator v=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(v==null||!v.hasVibrator())return;int duration=level==1?25:level==2?45:70;if(android.os.Build.VERSION.SDK_INT>=26)v.vibrate(android.os.VibrationEffect.createOneShot(duration,v.hasAmplitudeControl()?(level==1?55:level==2?135:240):android.os.VibrationEffect.DEFAULT_AMPLITUDE));else v.vibrate(duration);}catch(Exception ignored){}});}
         @JavascriptInterface public void chrome(boolean light){
             runOnUiThread(()->{
                 getWindow().setStatusBarColor(light?Color.WHITE:Color.BLACK);
@@ -46,11 +63,14 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONObject object = new org.json.JSONObject(json);
                 if (object.optJSONArray("weeks") == null) return false;
-                return preferences.edit().putString(DATA, json).commit();
+                boolean ok=preferences.edit().putString(DATA,json).commit();if(ok)try{ReminderReceiver.reschedule(MainActivity.this);}catch(Exception e){android.util.Log.w("NityDo","Reminder scheduling",e);}return ok;
             } catch (Exception ex) { return false; }
         }
     }
 
+    private void openSystem(android.content.Intent i){try{startActivity(i);}catch(Exception e){android.widget.Toast.makeText(this,"Setting unavailable",0).show();}}
+    @Override protected void onResume(){super.onResume();try{ReminderReceiver.reschedule(this);}catch(Exception ignored){}if(web!=null)web.evaluateJavascript("if(typeof refreshNotificationSettings==='function')refreshNotificationSettings()",null);}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] grants){super.onRequestPermissionsResult(req,permissions,grants);if(req==93){try{ReminderReceiver.reschedule(this);}catch(Exception ignored){}if(web!=null)web.evaluateJavascript("if(typeof refreshNotificationSettings==='function')refreshNotificationSettings()",null);}}
     private String exportName="";
     private boolean exportBusy=false;
     private java.io.File exportCache(){return new java.io.File(getCacheDir(),"pending-report.txt");}

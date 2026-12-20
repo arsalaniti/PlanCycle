@@ -60,3 +60,20 @@ c=makeContext();assert.equal(run('db.weeks[0].days[0].score'),7.5);assert.equal(
 assert.equal(run("cleanDb({weeks:[],theme:'#8b5cf6'}).accents.dark"),'#8b5cf6');
 run('actions.askDeleteWeek(0);actions.confirmDeleteWeek();actions.trash();actions.askPurge(0);actions.purgeWeek()');assert.equal(run('db.trash.length'),0);
 console.log('PASS: group CRUD and association, half-point rating, copy task, separate theme palettes, recycle bin, full backup migration, about links');
+// Version 4: Persian dates, variable length, actual vs planned, chronological overlap, notes and English.
+run('transaction(x=>{x.weeks=[];x.groups=[];x.trash=[];x.lang="fa"})');
+assert.equal(run("jalali('2026-12-21')"),'1405/09/30');
+assert.deepEqual(Array.from(run("activeIndices({startDate:'2026-12-19',dayCount:5})")),[0,1,2,3,4]);
+assert.deepEqual(Array.from(run("activeIndices({startDate:'2026-12-21',dayCount:3})")),[2,3,4]);
+run('actions.new()');put('name','برنامه تاریخ‌دار');put('date','');put('dayCount','3');run("dateDraft='2026-12-21';actions.empty()");
+assert.equal(run('w().startDate'),'2026-12-21');assert.equal(run('w().dayCount'),3);assert.equal((root.innerHTML.match(/data-action="day"/g)||[]).length,3);assert.equal(run('dateFor(w(),4)'),'2026-12-23');
+run("transaction(x=>{var y=weekOf(x);y.days[2].tasks=[{title:'خواب',time:'21:30–04:00',done:true},{title:'هالینو — تدوین',time:'10:00–12:00',done:true},{title:'هالینو — فروش',time:'11:30–13:00',done:false}];y.days[3].tasks=[{title:'ورزش',time:'03:30–04:30',done:true}];y.days[2].note='یادداشت تست';y.days[2].score=8.5})");
+assert.equal(run('analysisData(w(),false).overlap'),60);assert.equal(run('analysisData(w(),true).overlap'),30);
+assert.equal(run('analysisData(w(),true).rows.find(x=>x.name==="هالینو").value'),120);
+run('actions.weekStats();actions.analyticsDone()');assert.ok(root.innerHTML.includes('فعالیت‌های انجام‌شده'));assert.ok(root.innerHTML.includes('بیشترین فعالیت اصلی: هالینو'));
+run('actions.notes()');assert.ok(root.innerHTML.includes('یادداشت تست'));run('actions.openNote(0)');assert.ok(root.innerHTML.includes('1405/09/30'));
+run('actions.langEn()');assert.equal(run('db.lang'),'en');assert.equal(run("localize('تنظیمات نوتیفیکیشن')"),'Notification settings');run('actions.home()');assert.ok(root.innerHTML.includes('Week archive'));
+assert.equal(run("parse('Monday\\n08:00-09:00 | Study').days[2].tasks.length"),1);
+run('actions.guide()');assert.ok(root.innerHTML.includes('User guide'));assert.equal((root.innerHTML.match(/<details>/g)||[]).length,4);
+run('actions.langFa()');run('actions.home();actions.open(0);actions.moveOne()');put('targetGroup','');run('actions.commitMove()');assert.equal(run('w().groupId'),'');
+console.log('PASS: dated plans, Persian dates, truncated ranges, checked-only analysis, actual overlaps, notes, language, guide');

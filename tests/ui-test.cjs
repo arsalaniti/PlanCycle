@@ -16,6 +16,12 @@ try{
  click('report');click('formatOne',0);click('exportSelected');check(exportedFile.name==='هفته نمونه.txt','named report');
  click('settings');click('mode',1);check(document.documentElement.getAttribute('data-mode')==='light','light theme');click('accent',11);var light=db.theme;click('mode',0);click('accent',4);check(db.theme!==light,'independent themes');click('mode',1);check(db.theme===light,'theme saved');click('about');click('social',2);check(openedSocial===2,'social');
  click('home');click('askDeleteWeek',0);click('confirmDeleteWeek');check(db.trash.length===1&&db.weeks.length===0,'trash');click('trash');click('restoreWeek',0);check(db.weeks.length===1&&db.trash.length===0,'restore week');
+ click('home');click('open',0);click('metadata');click('toggleCalendar');check(document.querySelector('.calendarGrid'),'Persian calendar');click('chooseDate',0);put('dayCount','7');click('saveMetadata');check(w().startDate&&w().dayCount===7,'dated metadata');
+ click('home');click('bulkMode');document.querySelector('[data-week-select]').click();click('bulkMove');put('targetGroup',db.groups[0].id);click('commitMove');check(db.weeks[0].groupId===db.groups[0].id,'bulk move');
+ click('analytics');click('analyticsDone');check(document.querySelector('.switchtabs .selected').textContent.includes('انجام‌شده'),'completed tab');
+ click('settings');click('guide');check(document.querySelectorAll('details').length===4,'guide sections');document.querySelector('summary').click();check(document.querySelector('details').open,'guide expands');
+ click('settings');click('notifications');check(document.getElementById('notifyEnabled')&&document.getElementById('hapticLevel'),'notification settings');
+ click('settings');click('language');click('langEn');check(document.documentElement.dir==='ltr'&&document.querySelector('h1').textContent==='Settings','English direction');click('home');check(document.querySelector('h1').textContent==='Week archive','English home');click('settings');click('language');click('langFa');check(document.documentElement.dir==='rtl','Persian direction');
  check(uiErrors.length===0,'JS errors: '+uiErrors.join(';'));document.body.setAttribute('data-ui-tests','pass');
 }catch(e){document.body.setAttribute('data-ui-tests','fail');document.body.appendChild(document.createTextNode('UI_TEST_ERROR: '+e.message));}
 </script>`;
