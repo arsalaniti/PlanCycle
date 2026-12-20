@@ -18,7 +18,9 @@ public class MainActivity extends Activity {
     public final class PlanStore {
         private final SharedPreferences preferences = getSharedPreferences(PREF, MODE_PRIVATE);
         @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NityDo",text));android.widget.Toast.makeText(MainActivity.this,"کپی شد",0).show();});}
-        @JavascriptInterface public void exportFile(String name,String text){runOnUiThread(()->{exportText=text;android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);i.setType(name.endsWith(".json")?"application/json":"text/plain");i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.putExtra(android.content.Intent.EXTRA_TITLE,name);startActivityForResult(i,71);});}
+        @JavascriptInterface public void exportFile(String name,String text){
+            runOnUiThread(()->beginExport(name,text));
+        }
         @JavascriptInterface public void importFile(){runOnUiThread(()->{android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(android.content.Intent.CATEGORY_OPENABLE);startActivityForResult(i,72);});}
         @JavascriptInterface public String load() { return preferences.getString(DATA, ""); }
         @JavascriptInterface public boolean save(String json) {
@@ -31,18 +33,124 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String exportText="";
-    @JavascriptInterface public void unused() {}
+    private String exportName="";
+    private java.io.File exportCache(){return new java.io.File(getCacheDir(),"pending-report.txt");}
+    private void resultMessage(boolean ok,String name){
+        android.widget.Toast.makeText(this,ok?"ذخیره شد":"خطا در ذخیره فایل",0).show();
+        if(web!=null)web.evaluateJavascript("exportResult("+ok+","+org.json.JSONObject.quote(name)+")",null);
+    }
+    private void beginExport(String name,String text){
+        if(name==null||text==null)return;
+        try{
+            exportName=name;
+            try(java.io.OutputStream out=new java.io.FileOutputStream(exportCache())){out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+            android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+            i.setType(name.endsWith(".pdf")?"application/pdf":name.endsWith(".xlsx")?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":name.endsWith(".json")?"application/json":"text/plain");
+            i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            i.putExtra(android.content.Intent.EXTRA_TITLE,name);
+            startActivityForResult(i,71);
+        }catch(Exception e){resultMessage(false,name);}
+    }
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("exportName",exportName);}
+    private static String readText(java.io.InputStream in,int max) throws Exception{
+        try(java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buf=new byte[8192];int n;
+            while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>max)throw new java.io.IOException("File too large");}
+            return out.toString("UTF-8");
+        }
+    }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data){
         super.onActivityResult(request,result,data);
-        if(result!=RESULT_OK||data==null||data.getData()==null)return;
-        try {
-            if(request==71){try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(exportText.getBytes(java.nio.charset.StandardCharsets.UTF_8));} android.widget.Toast.makeText(this,"ذخیره شد",0).show();}
-            if(request==72){try(java.io.InputStream in=getContentResolver().openInputStream(data.getData());java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>5000000)throw new Exception();}web.evaluateJavascript("receiveBackup("+org.json.JSONObject.quote(out.toString("UTF-8"))+")",null);}}
-        }catch(Exception e){android.widget.Toast.makeText(this,"خطا در فایل",1).show();}
+        if(result!=RESULT_OK||data==null||data.getData()==null){if(request==71)exportCache().delete();return;}
+        final android.net.Uri uri=data.getData();
+        if(request==71){
+            final String name=exportName;
+            new Thread(()->{
+                boolean ok=false;
+                try(java.io.InputStream cache=new java.io.FileInputStream(exportCache());java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new java.io.IOException("Cannot open file");
+                    String content=readText(cache,30_000_000);
+                    if(name.endsWith(".pdf"))writePdf(content,out);
+                    else if(name.endsWith(".xlsx"))writeXlsx(content,out);
+                    else out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.flush();ok=true;
+                }catch(Exception e){android.util.Log.e("NityDo","Export failed",e);}
+                finally{exportCache().delete();}
+                final boolean success=ok;
+                runOnUiThread(()->resultMessage(success,name));
+            }).start();
+        }else if(request==72){
+            new Thread(()->{
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    final String raw=readText(in,20_000_000);
+                    runOnUiThread(()->{if(web!=null)web.evaluateJavascript("receiveBackup("+org.json.JSONObject.quote(raw)+")",null);});
+                }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"خطا در فایل",1).show());}
+            }).start();
+        }
+    }
+    private static void writePdf(String content,java.io.OutputStream out) throws Exception{
+        final int width=595,height=842,margin=36;
+        android.text.TextPaint paint=new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(13);paint.setColor(Color.BLACK);paint.setTypeface(android.graphics.Typeface.create("sans-serif",0));
+        android.graphics.pdf.PdfDocument doc=new android.graphics.pdf.PdfDocument();
+        try{
+            int number=1,y=margin;
+            android.graphics.pdf.PdfDocument.Page page=doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,number).create());
+            for(String line:content.split("\n",-1)){
+                android.text.StaticLayout layout=android.text.StaticLayout.Builder.obtain(line,0,line.length(),paint,width-2*margin)
+                    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL).setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
+                    .setLineSpacing(4,1f).setIncludePad(false).build();
+                int next=0;
+                while(next<layout.getLineCount()){
+                    int top=layout.getLineTop(next);
+                    int last=next;
+                    while(last<layout.getLineCount()&&y+layout.getLineTop(last+1)-top<=height-margin)last++;
+                    if(last==next){doc.finishPage(page);page=doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,++number).create());y=margin;continue;}
+                    int block=layout.getLineTop(last)-top;
+                    android.graphics.Canvas canvas=page.getCanvas();canvas.save();canvas.clipRect(margin,y,width-margin,y+block);canvas.translate(margin,y-top);layout.draw(canvas);canvas.restore();
+                    y+=block;next=last;
+                    if(next<layout.getLineCount()){doc.finishPage(page);page=doc.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,++number).create());y=margin;}
+                }
+                y+=4;
+            }
+            doc.finishPage(page);doc.writeTo(out);
+        }finally{doc.close();}
+    }
+    private static String xml(String value){
+        StringBuilder b=new StringBuilder();
+        for(int i=0;i<value.length();i++){char c=value.charAt(i);if(c=='&')b.append("&amp;");else if(c=='<')b.append("&lt;");else if(c=='>')b.append("&gt;");else if(c=='"' )b.append("&quot;");else if(c>=32||c==9||c==10||c==13)b.append(c);}
+        return b.toString();
+    }
+    private static void entry(java.util.zip.ZipOutputStream zip,String name,String content) throws Exception{
+        zip.putNextEntry(new java.util.zip.ZipEntry(name));zip.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));zip.closeEntry();
+    }
+    private static void writeXlsx(String content,java.io.OutputStream out) throws Exception{
+        org.json.JSONArray rows=new org.json.JSONArray(content);
+        String header="<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
+        String ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        String rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        String pkg="http://schemas.openxmlformats.org/package/2006/relationships";
+        StringBuilder sheet=new StringBuilder(header+"<worksheet xmlns='"+ns+"'><sheetViews><sheetView rightToLeft='1' workbookViewId='0'/></sheetViews><cols><col min='1' max='3' width='22' customWidth='1'/><col min='4' max='4' width='65' customWidth='1'/><col min='5' max='9' width='15' customWidth='1'/><col min='10' max='10' width='50' customWidth='1'/></cols><sheetData>");
+        for(int row=0;row<rows.length();row++){
+            org.json.JSONArray cells=rows.getJSONArray(row);sheet.append("<row r='").append(row+1).append("'>");
+            for(int col=0;col<cells.length();col++){
+                Object cell=cells.get(col);String ref=String.valueOf((char)('A'+col))+(row+1);
+                if(cell instanceof Number)sheet.append("<c r='").append(ref).append("'><v>").append(cell).append("</v></c>");
+                else sheet.append("<c r='").append(ref).append("' t='inlineStr'><is><t xml:space='preserve'>").append(xml(String.valueOf(cell))).append("</t></is></c>");
+            }
+            sheet.append("</row>");
+        }
+        sheet.append("</sheetData></worksheet>");
+        java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out);
+        entry(zip,"[Content_Types].xml",header+"<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/><Override PartName='/xl/workbook.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'/><Override PartName='/xl/worksheets/sheet1.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml'/></Types>");
+        entry(zip,"_rels/.rels",header+"<Relationships xmlns='"+pkg+"'><Relationship Id='rId1' Type='"+rel+"/officeDocument' Target='xl/workbook.xml'/></Relationships>");
+        entry(zip,"xl/workbook.xml",header+"<workbook xmlns='"+ns+"' xmlns:r='"+rel+"'><sheets><sheet name='NityDo' sheetId='1' r:id='rId1'/></sheets></workbook>");
+        entry(zip,"xl/_rels/workbook.xml.rels",header+"<Relationships xmlns='"+pkg+"'><Relationship Id='rId1' Type='"+rel+"/worksheet' Target='worksheets/sheet1.xml'/></Relationships>");
+        entry(zip,"xl/worksheets/sheet1.xml",sheet.toString());zip.finish();
     }
     @Override public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        if(bundle!=null)exportName=bundle.getString("exportName","");
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         web = new WebView(this);

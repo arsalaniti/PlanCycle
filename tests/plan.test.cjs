@@ -19,9 +19,26 @@ console.log('PASS: native store with localStorage unavailable; empty week; seven
 run('actions.home()');assert.equal(run('screen'),'home');run('actions.current()');assert.equal(run('screen'),'week');
 run('actions.duplicate()');put('name','کپی');put('date','');run('actions.saveDuplicate()');assert.equal(run('db.weeks.length'),2);assert.equal(run('w().days[0].score'),null);assert.equal(run('w().days[0].tasks[1].done'),false);
 assert.equal(run("minutes({time:'21:30–04:00'})"),390);assert.equal(run("group({title:'هالینو — تدوین'})"),'هالینو');assert.equal(run("stats(w()).find(x=>x[0]==='باشگاه و حمام')[1].planned"),120);
-run('actions.exportWeek()');assert.equal(exported.name,'NityDo-week.txt');assert.ok(exported.raw.includes('تحلیل زمان'));
+run('actions.exportWeek()');assert.equal(exported.name,'کپی.txt');assert.ok(exported.raw.includes('تحلیل زمان'));
 run('actions.settings();actions.theme(2);actions.backup()');assert.equal(exported.name,'NityDo-backup.json');assert.equal(JSON.parse(exported.raw).theme,'#8b5cf6');const backup=exported.raw;
 run('actions.report()');assert.ok(root.innerHTML.includes('میانگین کلی هفته‌ها'));run('actions.current();actions.import();actions.copyPrompt()');assert.ok(copied.includes('04:00-05:30'));
 run('actions.settings();actions.theme(0)');c.receiveBackup(backup);assert.equal(run('screen'),'restore');run('actions.confirmRestore()');assert.equal(run('db.theme'),'#8b5cf6');assert.equal(run('db.weeks.length'),2);assert.equal(run('screen'),'home');
 c=makeContext();assert.equal(run('db.theme'),'#8b5cf6');assert.equal(run('db.weeks.length'),2);
 console.log('PASS: home, duplicate, time analytics, weekly export, backup/restore, theme, prompt');
+
+// Archive navigation and deletion, including rollback if storage fails.
+run('actions.home()');assert.ok(root.innerHTML.includes('هفته آزمایشی'));assert.ok(root.innerHTML.includes('کپی'));assert.ok(root.innerHTML.includes('افزودن هفته'));
+run('actions.open(1);actions.back()');assert.equal(run('screen'),'home');assert.ok(root.innerHTML.includes('هفته آزمایشی'));assert.ok(root.innerHTML.includes('کپی'));
+run('actions.askDeleteWeek(1);actions.cancelDeleteWeek()');assert.equal(run('db.weeks.length'),2);
+run('actions.askDeleteWeek(1)');fail=true;run('actions.confirmDeleteWeek()');assert.equal(run('db.weeks.length'),2);fail=false;run('actions.confirmDeleteWeek()');assert.equal(run('db.weeks.length'),1);assert.equal(run('screen'),'home');assert.equal(run('db.weeks[0].name'),'کپی');
+run('actions.report()');assert.ok(root.innerHTML.includes('گزارش کل هفته‌ها'));assert.ok(root.innerHTML.includes('گزارش هر هفته'));
+run('actions.formatAll(0);actions.exportAll()');assert.equal(exported.name,'NityDo-گزارش کل هفته‌ها.txt');assert.ok(exported.raw.includes('کپی'));
+run('actions.formatOne(1);actions.exportSelected()');assert.equal(exported.name,'کپی.pdf');assert.ok(exported.raw.includes('تحلیل زمان'));
+run('actions.formatOne(2);actions.exportSelected()');assert.equal(exported.name,'کپی.xlsx');assert.ok(JSON.parse(exported.raw).some(r=>r[0]==='خلاصه عملکرد'));
+run('actions.formatOne(3);actions.exportSelected()');assert.equal(exported.name,'کپی.json');assert.equal(JSON.parse(exported.raw).weeks.length,1);
+run('actions.analytics()');assert.ok(root.innerHTML.includes('بینش هوشمند هفته'));assert.ok(root.innerHTML.includes('توزیع ساعات فعالیت'));
+assert.equal(run("overlap({days:[{tasks:[{time:'21:30–04:00'}]},{tasks:[{time:'03:30–05:00'}]},...blankDays().slice(2)]})"),30);
+assert.equal(run("minutes({time:'25:00–07:00'})"),0);
+run('actions.home();actions.askDeleteWeek(0);actions.confirmDeleteWeek()');assert.equal(run('db.weeks.length'),0);run('actions.analytics()');assert.ok(root.innerHTML.includes('هنوز هفته‌ای ثبت نشده است'));
+c=makeContext();assert.equal(run('db.weeks.length'),0);assert.equal(run('screen'),'home');
+console.log('PASS: archive home/back, cancel/delete/rollback, named TXT/PDF/XLSX/JSON exports, analytics, midnight overlaps and empty archive');
