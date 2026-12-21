@@ -1,4 +1,19 @@
 plugins { id 'com.android.application' }
-android { namespace 'com.plancycle.app'; compileSdk 35
- defaultConfig { applicationId 'com.plancycle.app'; minSdk 23; targetSdk 34; versionCode 9; versionName '4.2' }
+android {
+ namespace 'com.plancycle.app'
+ compileSdk 36
+ defaultConfig {
+  applicationId 'com.plancycle.app'
+  minSdk 23
+  targetSdk 36
+  versionCode 10
+  versionName '4.2'
+ }
+ buildTypes {
+  release {
+   debuggable false
+   minifyEnabled false
+   shrinkResources false
+  }
+ }
 }

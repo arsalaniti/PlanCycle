@@ -1,7 +1,7 @@
-name: Build Android APK
+name: Build Android release packages
 on: [push, workflow_dispatch]
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -11,13 +11,24 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Test planner state and Persian import
         run: node tests/plan.test.cjs app/src/main/assets/index.html
       - name: Test interactive mobile interface in Chrome
         run: node tests/ui-test.cjs app/src/main/assets/index.html
-      - run: gradle assembleDebug
+      - name: Build non-debug release APK and Android App Bundle
+        run: gradle assembleRelease bundleRelease
+      - name: Stage unsigned, aligned packages for offline owner signing
+        run: |
+          mkdir -p release-staging
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk release-staging/NityDo-4.2-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 release-staging/NityDo-4.2-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging release-staging/NityDo-4.2-unsigned.apk
+          cp app/build/outputs/bundle/release/app-release.aab release-staging/NityDo-4.2-unsigned.aab
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" release-staging/apksigner.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: NityDo-4.2-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: NityDo-4.2-unsigned-release
+          path: release-staging/

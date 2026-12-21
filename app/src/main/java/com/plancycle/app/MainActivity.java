@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private android.widget.FrameLayout safeContent;
     private boolean firstLaunchPermissionChecked=false;
     private static final String FIRST_PERMISSION="first_notification_permission_v41";
     private static final String PAGE = "file:///android_asset/index.html";
@@ -55,6 +56,7 @@ public class MainActivity extends Activity {
                 if(light&&android.os.Build.VERSION.SDK_INT>=26)flags|=android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
                 getWindow().getDecorView().setSystemUiVisibility(flags);
                 if(web!=null)web.setBackgroundColor(light?Color.WHITE:Color.BLACK);
+                if(safeContent!=null)safeContent.setBackgroundColor(light?Color.WHITE:Color.BLACK);
             });
         }
         @JavascriptInterface public void openSocial(int platform){
@@ -235,7 +237,23 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) { return true; }
         });
-        setContentView(web);
+        // Android 15+ enforces edge-to-edge for modern targets. Keep the original
+        // planner viewport inside system bars, display cutouts and the keyboard.
+        if(android.os.Build.VERSION.SDK_INT>=35){
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            safeContent=new android.widget.FrameLayout(this);
+            safeContent.setBackgroundColor(Color.BLACK);
+            safeContent.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            safeContent.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=insets.getInsets(android.view.WindowInsets.Type.ime());
+                view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+                return android.view.WindowInsets.CONSUMED;
+            });
+            setContentView(safeContent);
+            safeContent.requestApplyInsets();
+        }else setContentView(web);
         web.loadUrl(PAGE);
     }
     @Override public void onBackPressed() { if (web != null) web.evaluateJavascript("window.back()", null); }
