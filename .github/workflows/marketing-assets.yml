@@ -1,0 +1,16 @@
+name: Render NityDo marketing assets
+on:
+  push:
+    branches: [marketing-assets-4-2]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y fonts-noto-core
+      - run: npm install --no-save playwright
+      - run: CHROME_PATH="$(which google-chrome || which chromium)" node marketing/render.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NityDo-marketing-assets
+          path: marketing/final/*.png
