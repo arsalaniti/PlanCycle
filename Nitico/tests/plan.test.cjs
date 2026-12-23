@@ -74,6 +74,26 @@ run('actions.weekStats();actions.analyticsDone()');assert.ok(root.innerHTML.incl
 run('actions.notes()');assert.ok(root.innerHTML.includes('یادداشت تست'));run('actions.openNote(0)');assert.ok(root.innerHTML.includes('1405/09/30'));
 run('actions.langEn()');assert.equal(run('db.lang'),'en');assert.equal(run("localize('تنظیمات نوتیفیکیشن')"),'Notification settings');run('actions.home()');assert.ok(root.innerHTML.includes('Week archive'));
 assert.equal(run("parse('Monday\\n08:00-09:00 | Study').days[2].tasks.length"),1);
-run('actions.guide()');assert.ok(root.innerHTML.includes('User guide'));assert.equal((root.innerHTML.match(/<details class="guideChapter">/g)||[]).length,4);
-assert.equal(run('GUIDE_DATA.reduce((n,g)=>n+g.lessons.length,0)'),29);assert.ok(root.innerHTML.includes('Copy formatting prompt'));run('actions.aboutGuide()');assert.ok(root.innerHTML.includes('@Arsalanity'));run('actions.back()');assert.ok(root.innerHTML.includes('User guide'));run('actions.mode(2)');assert.equal(run('db.mode'),'future');assert.equal(run('db.theme'),'#51e8ff');run('actions.accent(2)');assert.equal(run('cleanDb(JSON.parse(JSON.stringify(db))).accents.future'),'#75f0a1');run('actions.mode(0);actions.mode(2)');assert.equal(run('db.theme'),'#75f0a1');run('actions.mode(0)');run('actions.langFa()');run('actions.home();actions.open(0);actions.moveOne()');put('targetGroup','');run('actions.commitMove()');assert.equal(run('w().groupId'),'');
+run('actions.guide()');assert.ok(root.innerHTML.includes('User guide'));assert.equal((root.innerHTML.match(/<details class="guideChapter">/g)||[]).length,5);
+assert.equal(run('GUIDE_DATA.reduce((n,g)=>n+g.lessons.length,0)'),32);assert.ok(root.innerHTML.includes('Copy formatting prompt'));run('actions.aboutGuide()');assert.ok(root.innerHTML.includes('@Arsalanity'));run('actions.back()');assert.ok(root.innerHTML.includes('User guide'));run('actions.mode(2)');assert.equal(run('db.mode'),'future');assert.equal(run('db.theme'),'#51e8ff');run('actions.accent(2)');assert.equal(run('cleanDb(JSON.parse(JSON.stringify(db))).accents.future'),'#75f0a1');run('actions.mode(0);actions.mode(2)');assert.equal(run('db.theme'),'#75f0a1');run('actions.mode(0)');run('actions.langFa()');run('actions.home();actions.open(0);actions.moveOne()');put('targetGroup','');run('actions.commitMove()');assert.equal(run('w().groupId'),'');
 console.log('PASS: dated plans, Persian dates, truncated ranges, checked-only analysis, actual overlaps, notes, language, guide');
+// Nitico-specific data and UI-independent tests.
+assert.equal(run("nitTask({title:'Training',kind:'checklist',steps:[{title:'Warmup',done:true},{title:'Practice',done:false}]},false).done"),false);
+assert.equal(run("nitTask({title:'Training',kind:'checklist',steps:[{title:'Warmup',done:true}]},false).done"),true);
+assert.equal(run("nitTask({title:'Training',kind:'instruction',done:true},false).done"),false);
+assert.equal(run("nitTask({title:'Training',kind:'checklist',steps:[{title:'Warmup',done:true}]},true).steps[0].done"),false);
+assert.equal(run("nitGroupPath('c',[{id:'p',name:'Training'},{id:'c',name:'Week 1',parentId:'p'}])"),'Training / Week 1');
+assert.equal(run("nitDesc('c','p',[{id:'p'},{id:'c',parentId:'p'}])"),true);
+run("var nitTestRule=nitRule({id:'test-cycle',name:'Shifts',anchor:'2026-12-19',phases:[{title:'Morning',days:2,start:'08:00',end:'16:00'},{title:'Night',days:2,start:'20:00',end:'08:00'},{title:'Rest',days:4,skip:true}]});var nitTestDb={weeks:[],groups:[],cycles:[nitTestRule]};");
+assert.equal(run("nitPhaseAt(nitTestRule,'2026-12-21').title"),'Night');
+assert.equal(run("nitPhaseAt(nitTestRule,'2026-12-27').title"),'Morning');
+assert.equal(run("nitGenerate(nitTestDb,nitTestRule,'2026-12-19',16)"),8);
+assert.equal(run("nitGenerate(nitTestDb,nitTestRule,'2026-12-19',16)"),0);
+assert.equal(run("nitTestDb.weeks.reduce((a,w)=>a+w.days.flatMap(d=>d.tasks).length,0)"),8);
+run("var ptest=nitPacket([w()]);ptest.weeks[0].id='incoming-test';ptest.weeks[0].days[0].note='private';ptest.weeks[0].days[0].score=9;");
+const oldCount=run('db.weeks.length');run('receiveBackup(JSON.stringify(ptest));actions.nitImportConfirm()');assert.equal(run('db.weeks.length'),oldCount+1);
+assert.equal(run('db.weeks[0].days[0].note'),'');assert.equal(run('db.weeks[0].days[0].score'),null);
+run('receiveBackup(JSON.stringify(ptest));actions.nitImportConfirm()');assert.equal(run('db.weeks.length'),oldCount+1);
+assert.equal(run("cleanDb(JSON.parse(JSON.stringify(db))).weeks[0].importKey"),run('db.weeks[0].importKey'));
+assert.equal(run("nitMeasured({days:[{tasks:[{title:'notes',kind:'instruction'},{title:'work',kind:'checklist'}]}]}).days[0].tasks.length"),1);
+console.log('PASS: nested groups, checklist reset, instructions, recurring 2/2/4 shifts, non-destructive private plan import and duplicate prevention');

@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
             String channel=ReminderReceiver.channel(MainActivity.this);
             android.app.Notification.Builder builder=android.os.Build.VERSION.SDK_INT>=26?new android.app.Notification.Builder(MainActivity.this,channel):new android.app.Notification.Builder(MainActivity.this);
             boolean en="en".equals(ReminderReceiver.data(MainActivity.this).optString("lang"));
-            builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("NityDo").setContentText(en?"Your task reminders are ready.":"یادآوری تسک‌ها آماده است.").setAutoCancel(true);
+            builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Nitico").setContentText(en?"Your task reminders are ready.":"یادآوری تسک‌ها آماده است.").setAutoCancel(true);
             if(android.os.Build.VERSION.SDK_INT<26){String mode=ReminderReceiver.prefs(MainActivity.this).optString("sound","sound");if(mode.equals("sound"))builder.setDefaults(android.app.Notification.DEFAULT_SOUND|android.app.Notification.DEFAULT_VIBRATE);else if(mode.equals("vibrate"))builder.setDefaults(android.app.Notification.DEFAULT_VIBRATE);}
             try{manager.notify(41701,builder.build());}catch(SecurityException ignored){}
         });}
@@ -67,7 +67,14 @@ public class MainActivity extends Activity {
                 catch(android.content.ActivityNotFoundException e){android.widget.Toast.makeText(MainActivity.this,"امکان باز کردن لینک وجود ندارد",0).show();}
             });
         }
-        @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("NityDo",text));android.widget.Toast.makeText(MainActivity.this,"کپی شد",0).show();});}
+        @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Nitico",text));android.widget.Toast.makeText(MainActivity.this,"کپی شد",0).show();});}
+        @JavascriptInterface public void shareText(String text){
+            runOnUiThread(()->{try{
+                android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_SEND);
+                i.setType("text/plain");i.putExtra(android.content.Intent.EXTRA_TEXT,text);
+                startActivity(android.content.Intent.createChooser(i,"Nitico"));
+            }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Share unavailable",0).show();}});
+        }
         @JavascriptInterface public void exportFile(String name,String text){
             runOnUiThread(()->beginExport(name,text));
         }
@@ -78,7 +85,7 @@ public class MainActivity extends Activity {
             try {
                 org.json.JSONObject object = new org.json.JSONObject(json);
                 if (object.optJSONArray("weeks") == null) return false;
-                boolean ok=preferences.edit().putString(DATA,json).commit();if(ok)try{ReminderReceiver.reschedule(MainActivity.this);}catch(Exception e){android.util.Log.w("NityDo","Reminder scheduling",e);}return ok;
+                boolean ok=preferences.edit().putString(DATA,json).commit();if(ok)try{ReminderReceiver.reschedule(MainActivity.this);}catch(Exception e){android.util.Log.w("Nitico","Reminder scheduling",e);}return ok;
             } catch (Exception ex) { return false; }
         }
     }
@@ -101,7 +108,7 @@ public class MainActivity extends Activity {
             exportName=name;
             try(java.io.OutputStream out=new java.io.FileOutputStream(exportCache())){out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
             android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
-            i.setType(name.endsWith(".pdf")?"application/pdf":name.endsWith(".xlsx")?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":name.endsWith(".json")?"application/json":"text/plain");
+            i.setType(name.endsWith(".png")?"image/png":name.endsWith(".pdf")?"application/pdf":name.endsWith(".xlsx")?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":name.endsWith(".json")?"application/json":"text/plain");
             i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
             i.putExtra(android.content.Intent.EXTRA_TITLE,name);
             startActivityForResult(i,71);
@@ -126,11 +133,12 @@ public class MainActivity extends Activity {
                 try(java.io.InputStream cache=new java.io.FileInputStream(exportCache());java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
                     if(out==null)throw new java.io.IOException("Cannot open file");
                     String content=readText(cache,30_000_000);
-                    if(name.endsWith(".pdf"))writePdf(content,out);
+                    if(name.endsWith(".png"))writePng(content,out);
+                    else if(name.endsWith(".pdf"))writePdf(content,out);
                     else if(name.endsWith(".xlsx"))writeXlsx(content,out);
                     else out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     out.flush();ok=true;
-                }catch(Exception e){android.util.Log.e("NityDo","Export failed",e);}
+                }catch(Exception e){android.util.Log.e("Nitico","Export failed",e);}
                 finally{exportCache().delete();}
                 final boolean success=ok;
                 runOnUiThread(()->{exportBusy=false;resultMessage(success,name);});
@@ -143,6 +151,21 @@ public class MainActivity extends Activity {
                 }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"خطا در فایل",1).show());}
             }).start();
         }
+    }
+    private static void writePng(String content,java.io.OutputStream out) throws Exception{
+        final int width=900,margin=28;
+        android.text.TextPaint paint=new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.BLACK);paint.setTextSize(24);
+        android.text.StaticLayout layout=android.text.StaticLayout.Builder.obtain(content,0,content.length(),paint,width-2*margin)
+            .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
+            .setLineSpacing(5,1f).build();
+        int height=layout.getHeight()+2*margin;
+        if(height>12000)throw new java.io.IOException("Image too tall; export PDF instead");
+        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+        try{android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);canvas.drawColor(Color.WHITE);
+            canvas.translate(margin,margin);layout.draw(canvas);
+            if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException("Image encoding failed");
+        }finally{bitmap.recycle();}
     }
     private static void writePdf(String content,java.io.OutputStream out) throws Exception{
         final int width=595,height=842,margin=36;
@@ -200,7 +223,7 @@ public class MainActivity extends Activity {
         java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(out);
         entry(zip,"[Content_Types].xml",header+"<Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/><Override PartName='/xl/workbook.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'/><Override PartName='/xl/worksheets/sheet1.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml'/></Types>");
         entry(zip,"_rels/.rels",header+"<Relationships xmlns='"+pkg+"'><Relationship Id='rId1' Type='"+rel+"/officeDocument' Target='xl/workbook.xml'/></Relationships>");
-        entry(zip,"xl/workbook.xml",header+"<workbook xmlns='"+ns+"' xmlns:r='"+rel+"'><sheets><sheet name='NityDo' sheetId='1' r:id='rId1'/></sheets></workbook>");
+        entry(zip,"xl/workbook.xml",header+"<workbook xmlns='"+ns+"' xmlns:r='"+rel+"'><sheets><sheet name='Nitico' sheetId='1' r:id='rId1'/></sheets></workbook>");
         entry(zip,"xl/_rels/workbook.xml.rels",header+"<Relationships xmlns='"+pkg+"'><Relationship Id='rId1' Type='"+rel+"/worksheet' Target='worksheets/sheet1.xml'/></Relationships>");
         entry(zip,"xl/worksheets/sheet1.xml",sheet.toString());zip.finish();
     }

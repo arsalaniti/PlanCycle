@@ -1,17 +1,11 @@
-# PlanCycle
-Offline Persian weekly planner. Android Java WebView shell, local HTML/CSS/JS, no network permission or external runtime dependencies. Android 6+.
+# Nitico 0.1 beta
 
-## Build
-Open in Android Studio with JDK 17 and Android SDK 35, or run `gradle assembleDebug` with Gradle 8.9. APK: `app/build/outputs/apk/debug/app-debug.apk`.
+Experimental offline fork of NityDo 4.2. Android package: com.arsalanity.nitico. Installs separately from NityDo.
 
-## GitHub
-Upload the contents of this folder to a repository root, including `.github/workflows/build.yml`. In Actions run **Build Android APK**, then download the PlanCycle-APK artifact. This is a debug-signed APK for personal installation, not a Play Store release.
+- Simple tasks, multi-item checklists and instruction-only blocks.
+- Nested groups, group paths, safe deletion moves children and weeks to their parent.
+- Share a week or group as plain text, PDF, PNG or importable JSON. No scores, private notes or completion history are included; JSON merges plans without replacing the existing database.
+- Rotating routines: choose an anchor date, phase lengths and times (including overnight shifts), skipped phases, and generate up to 90 days at a time. Regenerating does not duplicate dates.
+- Existing backups can be restored manually. No online account, server or automatic coach-to-student synchronization.
 
-## Data
-Stored locally in WebView localStorage. Clearing app data/uninstalling may remove history. Import accepts day headings and time/title rows (including Markdown tables). Preview counts before saving. Editing retains matching task completion and day ratings.
-
-## Validation
-JavaScript syntax checked locally; Android SDK and Gradle unavailable in authoring environment, so APK compilation and device testing remain required.
-
-## Version 1.2
-Native SharedPreferences storage with migration from legacy WebView localStorage where accessible. Empty week creation, text import preview, manual task CRUD, ratings and reports. Run `node tests/plan.test.cjs app/src/main/assets/index.html` for functional state regression tests. Debug signing keys may vary between CI builds; install compatibility depends on signing certificate.
+Run tests: `node tests/plan.test.cjs app/src/main/assets/index.html`. Build: `gradle assembleDebug` with JDK 17, Android SDK 36 and Gradle 8.11.1. The debug-signed APK is intended for experimental installation, not store submission.

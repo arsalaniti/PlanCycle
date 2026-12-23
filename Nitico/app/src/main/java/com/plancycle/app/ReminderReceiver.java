@@ -29,7 +29,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 Calendar date=(Calendar)start.clone();date.add(Calendar.DAY_OF_MONTH,i);int idx=date.get(Calendar.DAY_OF_WEEK)%7;
                 JSONArray tasks=days.getJSONObject(idx).optJSONArray("tasks");if(tasks==null)continue;
                 for(int t=0;t<tasks.length();t++){
-                    JSONObject task=tasks.getJSONObject(t);if(task.optBoolean("done"))continue;
+                    JSONObject task=tasks.getJSONObject(t);if("instruction".equals(task.optString("kind"))||task.optBoolean("done"))continue;
                     String time=task.optString("time");StringBuilder normal=new StringBuilder();
                     for(char ch:time.toCharArray()){int n=Character.digit(ch,10);normal.append(n>=0?(char)('0'+n):ch);}
                     java.util.regex.Matcher m=java.util.regex.Pattern.compile("^\\s*(\\d{1,2}):(\\d{2})").matcher(normal);
@@ -39,7 +39,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                     result.add(new Event(at,title,w.optString("name"),w.optString("id")+"|"+idx+"|"+t+"|"+at));
                 }
             }
-        }catch(Exception e){android.util.Log.w("NityDo","Invalid reminder plan",e);}
+        }catch(Exception e){android.util.Log.w("Nitico","Invalid reminder plan",e);}
         Collections.sort(result,(a,b)->Long.compare(a.at,b.at));return result;
     }
     static PendingIntent pending(Context c,long at){Intent i=new Intent(c,ReminderReceiver.class).setAction(ACTION).putExtra("at",at);return PendingIntent.getBroadcast(c,REQUEST,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
@@ -50,14 +50,14 @@ public class ReminderReceiver extends BroadcastReceiver {
         boolean bypass=n.optBoolean("dnd")&&nm.isNotificationPolicyAccessGranted();
         String id="nitydo_"+mode+(bypass?"_priority":"_normal");
         if(Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel(id)==null){
-            NotificationChannel ch=new NotificationChannel(id,"NityDo · Task reminders",mode.equals("silent")?NotificationManager.IMPORTANCE_LOW:NotificationManager.IMPORTANCE_HIGH);
+            NotificationChannel ch=new NotificationChannel(id,"Nitico · Task reminders",mode.equals("silent")?NotificationManager.IMPORTANCE_LOW:NotificationManager.IMPORTANCE_HIGH);
             if(mode.equals("sound"))ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());else ch.setSound(null,null);
             ch.enableVibration(!mode.equals("silent"));if(bypass)ch.setBypassDnd(true);nm.createNotificationChannel(ch);
         }
         return id;
     }
     private static final java.util.concurrent.ExecutorService scheduler=java.util.concurrent.Executors.newSingleThreadExecutor();
-    static void reschedule(Context c){Context app=c.getApplicationContext();scheduler.execute(()->{try{schedule(app);}catch(Exception e){android.util.Log.w("NityDo","Reminder schedule failed",e);}});}
+    static void reschedule(Context c){Context app=c.getApplicationContext();scheduler.execute(()->{try{schedule(app);}catch(Exception e){android.util.Log.w("Nitico","Reminder schedule failed",e);}});}
     static synchronized void schedule(Context c){
         AlarmManager alarm=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent old=pending(c,0);alarm.cancel(old);
