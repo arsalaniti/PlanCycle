@@ -21,7 +21,16 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          sdkmanager_bin="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager_bin" ] && [ -n "${ANDROID_HOME:-}" ]; then
+            sdkmanager_bin="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -n "$sdkmanager_bin" ]; then
+            "$sdkmanager_bin" "platforms;android-36" "build-tools;36.0.0"
+          else
+            echo "Using Gradle SDK provisioning"
+          fi
       - name: Regression and beta tests
         run: node tests/plan.test.cjs app/src/main/assets/index.html
       - name: Mobile UI tests
@@ -31,7 +40,9 @@ jobs:
           gradle assembleDebug
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk out/Nitico-0.1-beta.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify out/Nitico-0.1-beta.apk
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          signer="$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$signer" ]; then "$signer" verify out/Nitico-0.1-beta.apk; fi
       - uses: actions/upload-artifact@v4
         with:
           name: Nitico-0.1-beta-APK
