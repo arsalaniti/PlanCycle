@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void importFile(){runOnUiThread(()->{android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(android.content.Intent.CATEGORY_OPENABLE);startActivityForResult(i,72);});}
         @JavascriptInterface public void migrationBackup(){String old=preferences.getString(DATA,"");if(!old.isEmpty())preferences.edit().putString("nitydo_recovery_snapshot",old).commit();}
+        @JavascriptInterface public String recoverySnapshot(){return preferences.getString("nitydo_recovery_snapshot","");}
         @JavascriptInterface public String load() { return preferences.getString(DATA, ""); }
         @JavascriptInterface public boolean save(String json) {
             if (json == null || json.length() > 5_000_000) return false;
@@ -221,7 +222,7 @@ public class MainActivity extends Activity {
     }
     private static String readReportData(byte[] bytes)throws Exception{
         String raw=new String(bytes,java.nio.charset.StandardCharsets.ISO_8859_1);int at=raw.lastIndexOf("%NITY_DATA:");String encoded=null;
-        if(at>=0)encoded=raw.substring(at+11).trim();else {at=raw.lastIndexOf("NITY_DATA\0");if(at>=0){int start=at+10,end=start;while(end<raw.length()&&"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".indexOf(raw.charAt(end))>=0)end++;encoded=raw.substring(start,end);}}
+        if(at>=0)encoded=raw.substring(at+11).trim();else if(bytes.length>8&&(bytes[0]&255)==137){java.nio.ByteBuffer buffer=java.nio.ByteBuffer.wrap(bytes);int pos=8;while(pos+12<=bytes.length){int length=buffer.getInt(pos);if(length<0||length>bytes.length-pos-12)break;String type=new String(bytes,pos+4,4,java.nio.charset.StandardCharsets.US_ASCII);if(type.equals("tEXt")){String value=new String(bytes,pos+8,length,java.nio.charset.StandardCharsets.US_ASCII);if(value.startsWith("NITY_DATA\0")){encoded=value.substring(10);break;}}pos+=length+12;}}
         return encoded==null?null:new String(android.util.Base64.decode(encoded,android.util.Base64.DEFAULT),java.nio.charset.StandardCharsets.UTF_8);
     }
     @Override protected void onNewIntent(android.content.Intent i){super.onNewIntent(i);setIntent(i);acceptIntent(i);}

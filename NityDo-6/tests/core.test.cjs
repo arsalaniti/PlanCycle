@@ -27,3 +27,7 @@ for(let rule of ['daily','weekly','monthly','weekdays'])for(let next of ['', 'da
  let x=C.fresh(),t=C.task({title:'Done',repeat:'daily'});x.inbox.push(t);C.move(x,t.id,base,'','',false);C.setRepeat(x,t.id,'daily','future','en',base);let tomorrow=C.add(base,1),r=C.rows(x,tomorrow,tomorrow)[0];C.toggle(x,r.t.id,true);C.setRepeat(x,t.id,'weekly','future','en',base);assert(C.rows(x,tomorrow,tomorrow)[0].t.done);C.reconcile(x,base);assert.equal(C.rows(x,tomorrow,tomorrow).length,1);tests++;
 }
 console.log('PASS: '+tests+' additional calendar round-trips, recurrence transitions, duplicate prevention, move, trash and migration scenarios');
+
+{
+ let x=C.fresh(),p=C.plan({name:'report',start:base,length:1,days:[{score:8,note:'test',tasks:[{title:'A',done:true,actual:22}]}]});x.plans.push(p);let full=C.packet(x,[p],true),safe=C.packet(x,[p],false);assert.equal(full.plans[0].days[0].score,8);assert.equal(full.plans[0].days[0].tasks[0].actual,22);assert.equal(safe.plans[0].days[0].score,null);assert.equal(safe.plans[0].days[0].tasks[0].actual,null);
+}
