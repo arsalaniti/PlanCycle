@@ -79,7 +79,7 @@ function tourCatalog(){
    F('sort','مرتب‌سازی|Sort','ترتیب نمایش را با زمان، نام، اولویت یا برنامه تغییر بده.|Sort by time, name, priority or plan.'),
    T('[data-select-id="tour-task"] .title','عنوان و اطلاعات وظیفه|Task information','عنوان، ساعت در کنار آن، نام برنامه، دسته و تگ‌های کار را از این کارت بخوان.|Read the title, adjacent time, plan, category and tags.'),
    T('[data-task-details="tour-task"] summary','جزئیات و مراحل|Details and steps','فلش جزئیات، توضیحات و چک‌لیست را باز یا بسته می‌کند.|The disclosure opens or closes notes and checklist.'),
-   T('[data-step="tour-task|0"]','تیک زیرتسک|Check a subtask','هر مرحله را مستقل تیک بزن؛ کارت هنگام تیک جمع نمی‌شود.|Check each step independently; the card stays expanded.'),
+   T('[data-step="tour-task|0"]','تیک زیرتسک|Check a subtask','این مرحله را تیک بزن؛ کارت هنگام تیک جمع نمی‌شود.|Check this step; the card stays expanded.',true),
    T('[data-toggle="tour-task"]','تکمیل وظیفه|Complete a task','روی مربع وظیفه بزن تا تکمیل آن ثبت شود.|Tap the task checkbox to record completion.',true),
    P('taskMenu','سه نقطه وظیفه|Task actions','روی سه نقطه بزن؛ عملیات وظیفه در این منو است.|Tap the three dots to see task actions.',t,true)]),
   scene('task-menu','عملیات وظیفه|Task actions',taskMenu,[
@@ -92,6 +92,27 @@ function tourCatalog(){
    M('deleteTask','حذف|Delete','وظیفه بعد از تأیید به سطل بازیافت می‌رود.|After confirmation, the task moves to trash.')]),
   scene('task-create','افزودن وظیفه|Create a task',home,[P('quick','افزودن|Add','روی افزودن بزن تا فرم وظیفه جدید باز شود.|Tap Add to open the new task form.',undefined,true)]),
   scene('task-fields','فرم کامل وظیفه|Task form',taskForm,[P('helpTask','راهنمای همین فرم|Task form guide','هر وقت در فرم بودی می‌توانی توضیح فیلدها را از اینجا بخوانی.|Read help for the fields whenever you are in this form.'),...fieldsTask(),P('saveTask','ذخیره وظیفه|Save task','عنوان آزمایشی بنویس، سپس ذخیره را بزن تا یک وظیفه واقعاً در محیط تمرینی ساخته شود.|Enter a practice title, then tap Save to actually create a task in the sandbox.',undefined,true)]),
+  scene('move-task','انتقال وظیفه|Move task',modal(home,'moveTask',t),[
+   F('moveDatebtn','تاریخ مقصد|Destination date','تاریخ دقیق انتقال را انتخاب کن.|Choose the exact date to move the task.'),
+   F('taskMoveGroup','گروه مقصد|Destination group','گروه پروژه را انتخاب کن.|Choose the destination group.'),
+   F('movePlan','برنامه مقصد|Destination plan','خودکار یعنی اپلیکیشن برنامه مناسب تاریخ را می‌سازد یا استفاده می‌کند.|Automatic uses or creates a plan for the date.'),
+   M('confirmMove','تأیید انتقال|Confirm move','پس از تأیید، کار در مقصد نمایش داده می‌شود.|Confirm to move the task.')
+  ]),
+  scene('task-rating','امتیاز وظیفه|Task rating',modal(home,'taskRating',t),[
+   F('score','رضایت از کار|Task satisfaction','نوار امتیاز از صفر تا ده با گام نیم است؛ مستقل از امتیاز روز.|Half-point rating from zero to ten, separate from the day.'),
+   F('noScore','بدون امتیاز|No rating','برای حذف امتیاز ثبت‌شده انتخاب کن.|Choose to leave this task unrated.'),
+   M('saveTaskRating','ذخیره امتیاز|Save rating','امتیاز همین وظیفه را ذخیره کن.|Save the rating for this task.')
+  ]),
+  scene('date-picker','انتخاب تاریخ|Date picker',()=>{home();A.quick();A.pickDate('taskDate')},[
+   T('#dateModal '+tourButton('pickerPrev'),'ماه قبل|Previous month','یک ماه به عقب برو.|Go back one month.'),
+   T('#dateModal '+tourButton('pickerNext'),'ماه بعد|Next month','یک ماه به جلو برو.|Go forward one month.'),
+   T('#dateModal .cal button','انتخاب روز تقویم|Calendar day','لمس یک روز تاریخ را انتخاب می‌کند.|Tap a calendar cell to choose the date.'),
+   F('pickerText','ورود دستی تاریخ|Enter date','در فارسی تاریخ شمسی یا در انگلیسی تاریخ میلادی را وارد کن.|Enter Solar Hijri in Persian or Gregorian in English.'),
+   T('#dateModal '+tourButton('pickerTyped'),'تأیید تاریخ|Confirm date','تاریخ تایپ‌شده را بررسی و اعمال کن.|Validate and apply the typed date.'),
+   T('#dateModal '+tourButton('pickerSelect',''),'بدون تاریخ|No date','برای فیلدهای اختیاری می‌توانی تاریخ را پاک کنی.|Clear optional date fields.'),
+   T('#dateModal '+tourButton('pickerClose'),'بستن|Close','بدون تغییر تاریخ، تقویم بسته می‌شود.|Closes without changing the date.'),
+   T('#dateModal '+tourButton('pickerSelect',d),'امروز|Today','روی تاریخ امروز بزن تا انتخاب شود.|Tap Today to select today.',true)
+  ]),
   scene('inbox-open','صندوق ورودی|Inbox',home,[P('open','صندوق ورودی|Inbox','کارهایی که هنوز تاریخ ندارند اینجا ثبت می‌شوند. صندوق ورودی را باز کن.|Capture tasks without a date here. Open Inbox.','inbox',true)]),
   scene('inbox','ثبت کار بدون تاریخ|Undated tasks',view('inbox'),[
    P('quickInbox','افزودن به صندوق|Add to inbox','فرم کامل برای وظیفه بدون تاریخ باز می‌شود. از منوی وظیفه، بعداً آن را زمان‌بندی کن.|Opens full form for an undated task. Schedule later via its menu.'),
@@ -153,6 +174,11 @@ function tourCatalog(){
    M('saveTemplate','ذخیره قالب|Save template','برای ساخت برنامه‌های تکراری آن را به قالب شخصی تبدیل کن.|Save it as a reusable personal template.'),
    M('archivePlan','آرشیو یا فعال‌سازی|Archive or activate','برنامه را از بخش فعال خارج یا دوباره فعال کن؛ اطلاعات پاک نمی‌شود.|Archive or reactivate without deleting data.'),
    M('deletePlan','حذف برنامه|Delete plan','با تأیید به سطل بازیافت می‌رود.|Moves to trash after confirmation.')]),
+  scene('duplicate-plan','تکثیر برنامه|Duplicate plan',modal(plan,'duplicatePlan',p),[
+   F('dupName','نام کپی|Copy name','نام برنامه جدید را بنویس.|Name the new copy.'),
+   F('dupStartbtn','شروع کپی|Copy start','تاریخ شروع جدید را تعیین کن.|Select a new start date.'),
+   M('confirmDup','تأیید تکثیر|Confirm duplicate','یک برنامه مستقل با وظایف انجام‌نشده می‌سازد.|Creates an independent plan with unchecked tasks.')
+  ]),
   scene('day-open','روزهای برنامه|Plan days',plan,[P('openDay','انتخاب روز|Choose a day','هر کارت یک روز و تعداد تکمیل‌شده را دارد. روز نمونه را باز کن.|Each card shows the date and completed count. Open the sample day.',p+'|1',true)]),
   scene('day','داخل روز|Inside a day',day,[
    T('#app .daily-progress','پیشرفت روز|Day progress','پیشرفت فقط وظایف این روز از همین برنامه است.|Progress of this day within this plan.'),
@@ -181,10 +207,20 @@ function tourCatalog(){
    P('groupView','زیرگروه|Subgroup','با لمس نام وارد زیرگروه می‌شوی.|Tap a subgroup to enter it.','tour-child'),
    T('#app .plan-card','برنامه‌های گروه|Group plans','برنامه‌های این گروه و زیرگروه‌ها در این بخش‌اند.|Plans in this group and its descendants.'),
    T('#app .seg','فیلتر وظایف گروه|Group task filter','همه، امروز، آینده یا انجام‌شده برای محدود کردن فهرست.|All, Today, Future or Done restricts the task list.')]),
+  scene('group-assign','انتقال چند برنامه به گروه|Assign multiple plans',modal(view('groups','plans'),'groupAssign',g),[
+   T('#overlay [data-plan-select]','انتخاب برنامه‌ها|Select plans','برنامه‌های مورد نظر را تیک بزن.|Check the plans you want to assign.'),
+   M('groupAssignSave','انتقال انتخاب‌شده‌ها|Move selected','همه موارد تیک‌خورده به گروه مقصد منتقل می‌شوند.|All checked plans move to the destination group.')
+  ]),
   scene('group-form','فرم گروه|Group form',modal(view('groups','plans'),'groupEdit'),[F('groupName','نام گروه|Group name','نام روشن برای پروژه یا موضوع انتخاب کن.|Choose a clear project or topic name.'),F('parentGroup','گروه بالادست|Parent group','بدون گروه یعنی اصلی؛ انتخاب والد یعنی زیرگروه.|None means top-level; choose a parent to make a subgroup.'),M('groupSave','ذخیره گروه|Save group','گروه جدید را ثبت می‌کند.|Saves the new group.')]),
   scene('multi','انتخاب چندگانه|Multi-select',()=>{plans();selectionKind='plan';selectionIds=new Set([p]);showSelection()},[
    T('#selectionBar','انتخاب جمعی|Bulk selection','در استفاده واقعی، روی کارت برنامه یا عنوان وظیفه نیم ثانیه نگه دار؛ بعد کارت‌های دیگر را لمس کن. همه، لغو، گروه/تاریخ، تکثیر، آرشیو یا تکمیل، حذف و بیشتر در نوار انتخاب هستند.|In normal use, hold a plan or task title for half a second and tap other cards. All, Cancel, Move, Copy, Archive/Complete, Delete and More are here.'),
    P('selMore','عملیات بیشتر|More actions','خروجی و تغییر تاریخ؛ برای وظایف شامل اولویت، تکرار و صندوق ورودی هم هست.|Export and change start date; task selection also offers priority, recurrence and inbox.')]),
+  scene('bulk-management','مدیریت جمعی برنامه‌ها|Bulk plan management',()=>{plans();A.bulkPlans()},[
+   T('#overlay [data-plan-select]','انتخاب چند برنامه|Select multiple plans','هر برنامه‌ای را که لازم داری تیک بزن.|Check each plan to manage.'),
+   F('groupTarget','گروه مقصد|Destination group','گروه مورد نظر را تعیین کن.|Choose the destination group.'),
+   M('bulkMove','انتقال جمعی|Bulk move','همه موارد انتخاب‌شده را منتقل می‌کند.|Move all selected plans.'),
+   M('bulkDelete','حذف جمعی|Bulk delete','پس از تأیید، برنامه‌های انتخاب‌شده به سطل بازیافت می‌روند.|After confirmation, selected plans move to trash.')
+  ]),
   scene('import','ورود از متن و هوش مصنوعی|Text and AI import',()=>{selectionKind='';selectionIds.clear();plans();open('import');$('importText').value='PLAN: '+L('تمرین ورود','Import practice')+'\nSTART: '+d+'\nDAYS: 1\nDAY 1\n09:00-10:00 | '+L('مطالعه','Study')},[
    P('copyPrompt','پرامپت کامل|AI prompt','پرامپت را کپی و به هوش مصنوعی بده. سپس هدف، روزها و وظایفت را بنویس تا خروجی سازگار بگیری.|Copy the prompt to AI, then describe your goals, days and tasks to get compatible output.'),
    T('#app details summary','نمونه فرمت|Example format','نمونه را باز کن؛ روز، ساعت، تگ و زیرتسک طبق دستور وارد می‌شوند.|Expand the format example for dates, times, tags and subtasks.'),
@@ -227,9 +263,12 @@ function tourCatalog(){
    F('sharePerformance','اطلاعات عملکرد|Performance data','با فعال کردن، تیک‌ها و امتیازها و یادداشت‌ها هم در خروجی قرار می‌گیرند.|Opt in to include completion, ratings and notes.'),
    P('export','NITY|NITY','فرمت اصلی نیتی‌دو برای انتقال برنامه با ساختار کامل.|Native structured plan transfer format.','nity'),
    P('export','JSON|JSON','داده ساختاریافته قابل استفاده برای ابزارهای دیگر.|Structured data for other tools.','json'),
-   P('export','TXT و Markdown|TXT and Markdown','خروجی متنی خوانا؛ برای ارسال در پیام‌رسان یا ویرایش متن.|Readable text for messaging or editing.','txt'),
-   P('export','PDF و PNG|PDF and PNG','گزارش خوانا یا تصویری برای مشاهده و ارسال؛ فایل‌های تولیدشده توسط نیتی‌دو داده انتقال را هم دارند.|Readable or image report; NityDo-generated files also embed transfer data.','pdf'),
-   P('export','Excel و CSV|Excel and CSV','خروجی جدولی برای تحلیل در ابزارهای صفحه‌گسترده.|Tabular export for spreadsheet tools.','xlsx'),
+   P('export','TXT|TXT','خروجی متنی خوانا برای پیام‌رسان یا ویرایش متن.|Readable plain text for messaging or editing.','txt'),
+   P('export','Markdown|Markdown','متن ساختاریافته برای یادداشت و ابزارهای پشتیبان Markdown.|Structured text for Markdown-aware editors.','md'),
+   P('export','PDF|PDF','گزارش خوانا برای مشاهده و چاپ. فایل تولیدشده توسط نیتی‌دو داده انتقال هم دارد.|Readable report for viewing or printing. NityDo-generated PDF embeds transfer data.','pdf'),
+   P('export','PNG|PNG','تصویر گزارش برای ارسال، با داده انتقال در تصویر تولیدشده.|Report image for sharing, with transfer data embedded in generated image.','png'),
+   P('export','Excel|Excel','جدول قابل تحلیل در صفحه‌گسترده.|Tabular spreadsheet export.','xlsx'),
+   P('export','CSV|CSV','جدول متنی قابل باز کردن در ابزارهای دیگر.|Text-based table for other tools.','csv'),
    P('export','Word|Word','جدول و متن قابل ویرایش در ابزارهای سند.|Editable document text.','docx'),
    P('export','ICS|ICS','رویدادهای زمان‌دار برای وارد کردن به تقویم سازگار.|Timed events for compatible calendar apps.','ics'),
    P('shareNity','ارسال فایل NITY|Share NITY file','فایل را با انتخابگر اشتراک اندروید به مخاطب بفرست. دریافت‌کننده می‌تواند آن را وارد نیتی‌دو کند.|Use Android sharing to send a file that another NityDo user can import.'),
@@ -307,7 +346,7 @@ function tourCatalog(){
    P('shiftGenerate','تولید وظایف|Generate tasks','با تعیین شروع و تعداد روز، شیفت‌ها را به وظایف برنامه تبدیل کن.|Convert shifts into tasks for a start date and number of days.'),
    P('shiftExport','خروجی تقویم شیفت|Export rotation','فایل ICS برای تقویم‌های سازگار.|ICS file for compatible calendar apps.'),
    P('cycleDelete','حذف الگو|Delete rotation','چرخه حذف می‌شود؛ وظایف قبلاً تولیدشده باقی می‌مانند.|Removes rotation; generated tasks remain.'),
-   T('#app .card:last-child','آمار ماه|Monthly statistics','تعداد هر شیفت و مجموع ساعت غیر استراحت.|Each shift count and total non-rest hours.'),
+   T('#app .card:nth-last-child(2)','آمار ماه|Monthly statistics','تعداد هر شیفت و مجموع ساعت غیر استراحت.|Each shift count and total non-rest hours.'),
    P('shiftDate','تغییر یک روز|Override a day','روی روز نمونه بزن؛ تغییر آن فقط همان تاریخ است.|Tap this date to edit just this day.',c+'|'+d,true)]),
   scene('shiftday','استثنای شیفت|Shift exception',()=>{root('home');A.shiftCalendar(c+'|'+d);A.shiftDate(c+'|'+d)},[
    P('shiftQuick','صبح|Morning','این روز را به شیفت صبح تبدیل کن.|Change this date to morning.','sun'),
@@ -401,7 +440,7 @@ function startTraining(module='all'){
 function maybeStartTour(){if(!training&&!loadError&&(db.settings.guideVersion||0)<7)startTraining('all')}
 function trainingGo(){
  let step=tourCurrent();if(!step)return finishTraining(true);
- if(training.scene!==step.scene.id){training.scene=step.scene.id;training.preparing=true;training.executing=true;try{selectionKind='';selectionIds.clear();step.scene.enter()}finally{training.preparing=false;training.executing=false}}
+ if(training.scene!==step.scene.id){training.scene=step.scene.id;training.preparing=true;training.executing=true;try{$('dateModal')?.remove();selectionKind='';selectionIds.clear();step.scene.enter()}finally{training.preparing=false;training.executing=false}}
  training.executing=false;renderTraining(true);
 }
 function finishTraining(completed=false){
@@ -421,6 +460,7 @@ function trainingAdvance(act,arg){
  if(!training||training.preparing)return;let step=tourCurrent(),pending=training.pendingAct;
  if(!step?.action)return;
  if(act==='$toggle'){if(!step.selector.startsWith('[data-toggle=')||!C.locate(db,arg)?.t.done)return}
+ else if(act==='$step'){let [id,i]=arg.split('|');if(!step.selector.startsWith('[data-step=')||!C.locate(db,id)?.t.steps[+i]?.done)return}
  else if(!pending||pending.index!==training.index||pending.act!==act||pending.arg!==arg)return;
  if(act==='saveTask'&&route.name==='task')return;
  if(act==='captureSave'&&db.inbox.length<=pending.before.inbox)return;
